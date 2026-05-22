@@ -1,0 +1,1045 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>yaml — architektúra blueprint</title>
+    <style>
+      :root {
+        /* Surface */
+        --bg: oklch(0.16 0.018 270);
+        --bg-grid: oklch(0.22 0.018 270 / 0.55);
+        --surface: oklch(0.205 0.02 270);
+        --surface-2: oklch(0.235 0.022 270);
+        --border: oklch(0.32 0.022 270);
+        --border-strong: oklch(0.42 0.025 270);
+
+        /* Type */
+        --ink: oklch(0.97 0.012 80);
+        --ink-2: oklch(0.86 0.012 80);
+        --muted: oklch(0.66 0.018 270);
+        --faint: oklch(0.5 0.018 270);
+
+        /* Accents */
+        --amber: oklch(0.82 0.16 72);
+        --amber-soft: oklch(0.74 0.12 72);
+        --indigo: oklch(0.72 0.16 268);
+
+        /* Pipeline spectrum — cool to warm by stage */
+        --s-source: oklch(0.7 0.025 270);
+        --s-lex: oklch(0.72 0.15 235);
+        --s-cst: oklch(0.74 0.16 290);
+        --s-compose: oklch(0.78 0.16 160);
+        --s-doc: oklch(0.85 0.16 95);
+        --s-nodes: oklch(0.74 0.18 30);
+        --s-schema: oklch(0.78 0.16 55);
+        --s-stringify: oklch(0.72 0.2 18);
+        --s-js: oklch(0.7 0.025 270);
+
+        --type-display:
+          'Helvetica Neue', Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
+        --type-sans:
+          ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Inter,
+          sans-serif;
+        --type-mono:
+          ui-monospace, 'JetBrains Mono', SFMono-Regular, Menlo, Monaco,
+          Consolas, monospace;
+
+        --ease: cubic-bezier(0.2, 0.8, 0.2, 1); /* ease-out-quart-ish */
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background:
+          radial-gradient(circle at 20% 0%, oklch(0.22 0.04 270 / 0.5), transparent 60%),
+          radial-gradient(circle at 90% 30%, oklch(0.22 0.04 35 / 0.18), transparent 50%),
+          var(--bg);
+        color: var(--ink);
+        font-family: var(--type-sans);
+        font-size: 15px;
+        line-height: 1.55;
+        font-feature-settings: 'ss01', 'cv11';
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        overflow-x: hidden;
+      }
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        background-image:
+          radial-gradient(var(--bg-grid) 1px, transparent 1px);
+        background-size: 28px 28px;
+        background-position: 0 0;
+        pointer-events: none;
+        opacity: 0.5;
+        z-index: 0;
+        mask-image: linear-gradient(180deg, black 0%, black 80%, transparent 100%);
+      }
+      .page {
+        position: relative;
+        z-index: 1;
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: clamp(28px, 4vw, 56px) clamp(20px, 4vw, 64px) 96px;
+      }
+      ::selection { background: var(--amber); color: var(--bg); }
+
+      /* ============ Reveal motion ============ */
+      .reveal {
+        opacity: 0;
+        transform: translateY(14px);
+        animation: rise 0.9s var(--ease) forwards;
+      }
+      .reveal.d1 { animation-delay: 0.05s; }
+      .reveal.d2 { animation-delay: 0.15s; }
+      .reveal.d3 { animation-delay: 0.25s; }
+      .reveal.d4 { animation-delay: 0.35s; }
+      .reveal.d5 { animation-delay: 0.45s; }
+      .reveal.d6 { animation-delay: 0.55s; }
+      @keyframes rise {
+        to { opacity: 1; transform: none; }
+      }
+
+      /* ============ Hero ============ */
+      .hero {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 32px;
+        align-items: end;
+        padding: clamp(40px, 8vw, 96px) 0 clamp(28px, 4vw, 48px);
+        border-bottom: 1px solid var(--border);
+      }
+      .hero-left { min-width: 0; }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--type-mono);
+        font-size: 12.5px;
+        color: var(--amber);
+        text-transform: uppercase;
+        letter-spacing: 0.14em;
+        margin-bottom: 22px;
+      }
+      .eyebrow::before {
+        content: '';
+        display: inline-block;
+        width: 28px;
+        height: 1px;
+        background: var(--amber);
+      }
+      .wordmark {
+        font-family: var(--type-display);
+        font-weight: 800;
+        font-size: clamp(80px, 16vw, 220px);
+        line-height: 0.86;
+        letter-spacing: -0.045em;
+        margin: 0;
+        color: var(--ink);
+        display: flex;
+        align-items: baseline;
+        gap: clamp(8px, 1.5vw, 20px);
+      }
+      .wordmark .dot {
+        width: clamp(14px, 2.4vw, 30px);
+        height: clamp(14px, 2.4vw, 30px);
+        background: var(--amber);
+        border-radius: 50%;
+        align-self: flex-end;
+        margin-bottom: clamp(10px, 2vw, 28px);
+      }
+      .lede {
+        font-family: var(--type-sans);
+        font-size: clamp(18px, 1.8vw, 24px);
+        font-weight: 400;
+        line-height: 1.35;
+        color: var(--ink-2);
+        max-width: 28ch;
+        margin: 28px 0 0;
+      }
+      .lede b { color: var(--ink); font-weight: 600; }
+      .specs {
+        font-family: var(--type-mono);
+        font-size: 13px;
+        line-height: 1.9;
+        color: var(--muted);
+        text-align: right;
+        white-space: nowrap;
+      }
+      .specs .row { display: flex; justify-content: space-between; gap: 18px; }
+      .specs .row span:first-child { color: var(--faint); }
+      .specs .row span:last-child { color: var(--ink-2); }
+
+      /* ============ Section heads ============ */
+      .section {
+        padding-top: clamp(64px, 8vw, 120px);
+        scroll-margin-top: 32px;
+      }
+      .section-head {
+        display: grid;
+        grid-template-columns: 84px 1fr;
+        gap: 24px;
+        align-items: baseline;
+        margin-bottom: clamp(28px, 4vw, 56px);
+      }
+      .section-num {
+        font-family: var(--type-mono);
+        font-size: 13px;
+        color: var(--amber);
+        letter-spacing: 0.08em;
+        padding-top: 12px;
+        border-top: 1px solid var(--amber);
+      }
+      .section-title {
+        font-family: var(--type-display);
+        font-size: clamp(28px, 4vw, 56px);
+        font-weight: 700;
+        letter-spacing: -0.025em;
+        line-height: 1;
+        margin: 0;
+      }
+      .section-title em {
+        font-style: normal;
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .section-sub {
+        font-family: var(--type-sans);
+        color: var(--muted);
+        font-size: 15px;
+        margin: 12px 0 0;
+        max-width: 64ch;
+        grid-column: 2;
+      }
+      .section-sub b { color: var(--ink-2); font-weight: 600; }
+
+      .body-grid {
+        display: grid;
+        grid-template-columns: 84px 1fr;
+        gap: 24px;
+      }
+      .body-grid > .content { min-width: 0; }
+      .body-grid > .gutter { /* left-empty spacer aligning with section-num */ }
+
+      /* ============ Pipeline (the centerpiece) ============ */
+      .pipeline {
+        position: relative;
+        background:
+          linear-gradient(180deg, oklch(0.21 0.02 270) 0%, oklch(0.19 0.02 270) 100%);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: clamp(24px, 3vw, 40px) clamp(20px, 3vw, 36px) clamp(28px, 3vw, 44px);
+        overflow: hidden;
+      }
+      .pipeline::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(ellipse at 50% 0%, oklch(0.82 0.16 72 / 0.06), transparent 50%);
+        pointer-events: none;
+      }
+      .pipeline-label {
+        font-family: var(--type-mono);
+        font-size: 12.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 18px;
+      }
+      .pipeline-label::after {
+        content: '';
+        flex: 1;
+        height: 1px;
+        background: var(--border);
+      }
+      .pipeline-svg-wrap {
+        position: relative;
+        width: 100%;
+      }
+      .pipeline-svg { width: 100%; height: auto; display: block; }
+
+      /* hover sync */
+      .pipeline [data-stage].dim { opacity: 0.25; transition: opacity 0.3s var(--ease); }
+      .pipeline [data-stage] { transition: opacity 0.3s var(--ease); }
+      .pipeline .station-ring {
+        transition: r 0.3s var(--ease), stroke-width 0.3s var(--ease);
+      }
+      .pipeline .station[data-active="true"] .station-ring {
+        r: 38;
+        stroke-width: 3;
+      }
+
+      .pipeline-rev {
+        margin-top: clamp(28px, 4vw, 44px);
+        padding-top: 22px;
+        border-top: 1px dashed var(--border);
+      }
+      .pipeline-rev-label {
+        font-family: var(--type-mono);
+        font-size: 12.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.12em;
+        color: var(--s-stringify);
+        margin-bottom: 14px;
+      }
+      .pipeline-rev-row {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 4px;
+        align-items: center;
+        font-family: var(--type-mono);
+        font-size: 13.5px;
+      }
+      .pipeline-rev-row .data {
+        text-align: center;
+        color: var(--ink-2);
+        font-weight: 600;
+      }
+      .pipeline-rev-row .data small {
+        display: block;
+        color: var(--muted);
+        font-weight: 400;
+        font-size: 12px;
+        margin-top: 3px;
+        letter-spacing: 0.02em;
+      }
+      .pipeline-rev-row .arrow {
+        text-align: center;
+        color: var(--s-stringify);
+        font-size: 16px;
+      }
+      .pipeline-rev-row .op {
+        text-align: center;
+        color: var(--ink);
+      }
+      .pipeline-rev-row .op small {
+        display: block;
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 3px;
+        font-weight: 400;
+      }
+
+      /* ============ Layers ============ */
+      .layers {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .layer {
+        display: grid;
+        grid-template-columns: 110px 1fr auto;
+        gap: 28px;
+        align-items: center;
+        padding: 24px 28px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        transition: transform 0.4s var(--ease), border-color 0.4s var(--ease);
+        min-width: 0;
+      }
+      .layer:hover {
+        border-color: var(--border-strong);
+        transform: translateX(6px);
+      }
+      .layer-num {
+        font-family: var(--type-display);
+        font-weight: 800;
+        font-size: clamp(48px, 6vw, 88px);
+        line-height: 1;
+        letter-spacing: -0.04em;
+        color: var(--amber);
+      }
+      .layer-body { min-width: 0; }
+      .layer-kind {
+        font-family: var(--type-mono);
+        font-size: 12.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+        margin-bottom: 6px;
+      }
+      .layer-name {
+        font-family: var(--type-display);
+        font-size: clamp(20px, 2vw, 26px);
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        margin: 0 0 6px;
+      }
+      .layer-desc {
+        font-size: 14px;
+        color: var(--ink-2);
+        margin: 0;
+      }
+      .layer-desc code {
+        font-family: var(--type-mono);
+        font-size: 12.5px;
+        color: var(--amber);
+        background: transparent;
+        padding: 0;
+      }
+      .layer-api {
+        font-family: var(--type-mono);
+        font-size: 12px;
+        line-height: 1.7;
+        color: var(--ink-2);
+        background: oklch(0.16 0.02 270);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 10px 14px;
+        max-width: 360px;
+        min-width: 0;
+        white-space: normal;
+        overflow-wrap: break-word;
+      }
+
+      /* ============ Modules ============ */
+      .modules {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 12px;
+      }
+      .mod {
+        position: relative;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 22px 22px 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+        overflow: hidden;
+        cursor: pointer;
+        transition:
+          transform 0.4s var(--ease),
+          background 0.4s var(--ease),
+          border-color 0.4s var(--ease);
+      }
+      .mod::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 3px;
+        background: var(--stage-color, var(--muted));
+        opacity: 0.85;
+      }
+      .mod:hover {
+        background: var(--surface-2);
+        border-color: var(--border-strong);
+        transform: translateY(-2px);
+      }
+      .mod h4 {
+        font-family: var(--type-mono);
+        font-size: 15px;
+        margin: 0;
+        color: var(--ink);
+        letter-spacing: -0.01em;
+      }
+      .mod h4 .glyph {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--stage-color, var(--muted));
+        margin-right: 8px;
+        transform: translateY(-2px);
+      }
+      .mod .role {
+        font-family: var(--type-mono);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--stage-color, var(--muted));
+      }
+      .mod .desc {
+        font-size: 13.5px;
+        color: var(--ink-2);
+        line-height: 1.55;
+      }
+      .mod .desc b { color: var(--ink); font-weight: 600; }
+      .mod .desc code {
+        font-family: var(--type-mono);
+        font-size: 12.5px;
+        color: var(--amber);
+        background: transparent;
+        padding: 0;
+      }
+      .mod .files {
+        font-family: var(--type-mono);
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: auto;
+        padding-top: 10px;
+        border-top: 1px dashed var(--border);
+        line-height: 1.5;
+      }
+      /* Card sizes (sized by importance) */
+      .mod.size-lg { grid-column: span 4; }
+      .mod.size-md { grid-column: span 3; }
+      .mod.size-sm { grid-column: span 3; }
+      .mod.size-xl { grid-column: span 6; }
+
+      /* Stage colors per mod */
+      .mod[data-stage="lex"] { --stage-color: var(--s-lex); }
+      .mod[data-stage="cst"] { --stage-color: var(--s-cst); }
+      .mod[data-stage="compose"] { --stage-color: var(--s-compose); }
+      .mod[data-stage="doc"] { --stage-color: var(--s-doc); }
+      .mod[data-stage="nodes"] { --stage-color: var(--s-nodes); }
+      .mod[data-stage="schema"] { --stage-color: var(--s-schema); }
+      .mod[data-stage="stringify"] { --stage-color: var(--s-stringify); }
+      .mod[data-stage="surface"] { --stage-color: var(--amber); }
+      .mod[data-stage="cli"] { --stage-color: var(--indigo); }
+      .mod[data-stage="meta"] { --stage-color: var(--muted); }
+
+      /* ============ Facts ============ */
+      .facts {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+      }
+      .fact {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 26px 28px 22px;
+        min-width: 0;
+      }
+      .fact h3 {
+        font-family: var(--type-display);
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        margin: 0 0 16px;
+      }
+      .fact ul { list-style: none; padding: 0; margin: 0; }
+      .fact li {
+        position: relative;
+        padding: 10px 0 10px 24px;
+        font-size: 13.5px;
+        color: var(--ink-2);
+        border-top: 1px solid var(--border);
+      }
+      .fact li:first-child { border-top: none; }
+      .fact li::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 19px;
+        width: 12px;
+        height: 1px;
+        background: var(--amber);
+      }
+      .fact li b { color: var(--ink); font-weight: 600; }
+      .fact code {
+        font-family: var(--type-mono);
+        font-size: 12px;
+        color: var(--amber);
+        background: oklch(0.18 0.02 270);
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        padding: 1px 6px;
+      }
+
+      /* ============ Footer ============ */
+      footer {
+        margin-top: clamp(64px, 8vw, 120px);
+        padding-top: 24px;
+        border-top: 1px solid var(--border);
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        font-family: var(--type-mono);
+        font-size: 12.5px;
+        color: var(--muted);
+        gap: 18px;
+        flex-wrap: wrap;
+      }
+      footer code { color: var(--ink-2); }
+
+      /* ============ Responsive ============ */
+      @media (max-width: 980px) {
+        .hero { grid-template-columns: 1fr; align-items: start; }
+        .specs { text-align: left; }
+        .section-head { grid-template-columns: 1fr; }
+        .section-sub { grid-column: 1; }
+        .body-grid { grid-template-columns: 1fr; }
+        .layer { grid-template-columns: 80px 1fr; }
+        .layer-api { grid-column: 1 / -1; max-width: 100%; }
+        .modules { grid-template-columns: repeat(6, 1fr); }
+        .mod.size-xl,
+        .mod.size-lg { grid-column: span 6; }
+        .mod.size-md,
+        .mod.size-sm { grid-column: span 3; }
+        .facts { grid-template-columns: 1fr; }
+        .pipeline-rev-row { display: none; }
+      }
+      @media (max-width: 560px) {
+        .modules { grid-template-columns: 1fr; }
+        .mod.size-xl,
+        .mod.size-lg,
+        .mod.size-md,
+        .mod.size-sm { grid-column: span 1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .reveal { opacity: 1; transform: none; animation: none; }
+        .pipeline path,
+        .pipeline circle { animation: none !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+
+      <!-- ============ HERO ============ -->
+      <header class="hero">
+        <div class="hero-left">
+          <div class="eyebrow reveal d1">Architecture Blueprint · 60-second read</div>
+          <h1 class="wordmark reveal d2">yaml<span class="dot" aria-hidden="true"></span></h1>
+          <p class="lede reveal d3">
+            Zero-dep JavaScript parser és stringifier <b>YAML 1.1 / 1.2</b>-hez.
+            Forrásszöveg, AST, JS érték — ugyanaz a pipeline mindkét irányban.
+          </p>
+        </div>
+        <div class="specs reveal d4">
+          <div class="row"><span>version</span><span>3.0.0-1</span></div>
+          <div class="row"><span>module</span><span>ESM</span></div>
+          <div class="row"><span>runtime</span><span>Node ≥20.19</span></div>
+          <div class="row"><span>browsers</span><span>modern</span></div>
+          <div class="row"><span>deps</span><span>0</span></div>
+          <div class="row"><span>license</span><span>ISC</span></div>
+        </div>
+      </header>
+
+      <!-- ============ 01 PIPELINE ============ -->
+      <section class="section">
+        <div class="section-head reveal d1">
+          <div class="section-num">01 · FLOW</div>
+          <div>
+            <h2 class="section-title">Adatáramlás <em>egy vonalban</em></h2>
+            <p class="section-sub">
+              Forrásszöveg → tokenek → CST → Document AST → JS érték.
+              <b>A stringify ugyanezt fordítva csinálja.</b>
+              Minden későbbi modul ennek a tengelynek az egy szegmensét csinálja.
+            </p>
+          </div>
+        </div>
+
+        <div class="body-grid reveal d2">
+          <div class="gutter"></div>
+          <div class="content">
+            <div class="pipeline" id="pipeline">
+              <div class="pipeline-label">parse →</div>
+
+              <div class="pipeline-svg-wrap">
+                <!-- Pipeline diagram: 7 stations (alternating data / op) -->
+                <svg
+                  class="pipeline-svg"
+                  viewBox="0 0 1200 280"
+                  preserveAspectRatio="xMidYMid meet"
+                  aria-label="YAML feldolgozási pipeline"
+                >
+                  <defs>
+                    <linearGradient id="flow" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="oklch(0.7 0.025 270)" />
+                      <stop offset="15%" stop-color="oklch(0.72 0.15 235)" />
+                      <stop offset="35%" stop-color="oklch(0.74 0.16 290)" />
+                      <stop offset="55%" stop-color="oklch(0.78 0.16 160)" />
+                      <stop offset="75%" stop-color="oklch(0.85 0.16 95)" />
+                      <stop offset="100%" stop-color="oklch(0.7 0.025 270)" />
+                    </linearGradient>
+                    <filter id="glow">
+                      <feGaussianBlur stdDeviation="3" result="b" />
+                      <feMerge>
+                        <feMergeNode in="b" />
+                        <feMergeNode in="SourceGraphic" />
+                      </feMerge>
+                    </filter>
+                  </defs>
+
+                  <!-- Backbone path with animated stroke -->
+                  <path
+                    d="M 90 140 C 200 140, 260 140, 290 140 C 380 140, 410 140, 490 140 C 580 140, 610 140, 690 140 C 780 140, 810 140, 890 140 C 980 140, 1010 140, 1110 140"
+                    fill="none"
+                    stroke="url(#flow)"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-dasharray="1500"
+                    stroke-dashoffset="1500"
+                    style="animation: draw 1.6s 0.4s var(--ease) forwards;"
+                  />
+
+                  <!-- Stations (7) -->
+                  <!-- 1. SOURCE (data) -->
+                  <g class="station" data-stage="source">
+                    <circle cx="90" cy="140" r="26" fill="oklch(0.16 0.018 270)" stroke="var(--s-source)" stroke-width="2" class="station-ring" />
+                    <circle cx="90" cy="140" r="6" fill="var(--s-source)" />
+                    <text x="90" y="90" text-anchor="middle" fill="var(--ink)" font-family="var(--type-mono)" font-size="15" font-weight="700">SOURCE</text>
+                    <text x="90" y="72" text-anchor="middle" fill="var(--muted)" font-family="var(--type-mono)" font-size="12" letter-spacing="0.8">00 · INPUT</text>
+                    <text x="90" y="192" text-anchor="middle" fill="var(--ink-2)" font-family="var(--type-mono)" font-size="13.5">YAML text</text>
+                    <text x="90" y="212" text-anchor="middle" fill="var(--muted)" font-family="var(--type-sans)" font-size="12.5">string</text>
+                  </g>
+
+                  <!-- 2. LEXER (op) -->
+                  <g class="station" data-stage="lex">
+                    <circle cx="260" cy="140" r="32" fill="oklch(0.16 0.018 270)" stroke="var(--s-lex)" stroke-width="2" class="station-ring" filter="url(#glow)" />
+                    <text x="260" y="146" text-anchor="middle" fill="var(--s-lex)" font-family="var(--type-mono)" font-size="14" font-weight="700">lex</text>
+                    <text x="260" y="90" text-anchor="middle" fill="var(--ink)" font-family="var(--type-mono)" font-size="15" font-weight="700">LEXER</text>
+                    <text x="260" y="72" text-anchor="middle" fill="var(--muted)" font-family="var(--type-mono)" font-size="12" letter-spacing="0.8">01 · TOKENIZE</text>
+                    <text x="260" y="192" text-anchor="middle" fill="var(--ink-2)" font-family="var(--type-mono)" font-size="13">src/parse/</text>
+                    <text x="260" y="212" text-anchor="middle" fill="var(--muted)" font-family="var(--type-mono)" font-size="12.5">lexer.ts</text>
+                  </g>
+
+                  <!-- 3. CST (data) -->
+                  <g class="station" data-stage="cst">
+                    <circle cx="430" cy="140" r="26" fill="oklch(0.16 0.018 270)" stroke="var(--s-cst)" stroke-width="2" class="station-ring" />
+                    <circle cx="430" cy="140" r="6" fill="var(--s-cst)" />
+                    <text x="430" y="90" text-anchor="middle" fill="var(--ink)" font-family="var(--type-mono)" font-size="15" font-weight="700">CST</text>
+                    <text x="430" y="72" text-anchor="middle" fill="var(--muted)" font-family="var(--type-mono)" font-size="12" letter-spacing="0.8">02 · TREE</text>
+                    <text x="430" y="192" text-anchor="middle" fill="var(--ink-2)" font-family="var(--type-mono)" font-size="13.5">Concrete Syntax</text>
+                    <text x="430" y="212" text-anchor="middle" fill="var(--muted)" font-family="var(--type-sans)" font-size="12.5">parser.ts</text>
+                  </g>
+
+                  <!-- 4. COMPOSER (op) -->
+                  <g class="station" data-stage="compose">
+                    <circle cx="600" cy="140" r="32" fill="oklch(0.16 0.018 270)" stroke="var(--s-compose)" stroke-width="2" class="station-ring" filter="url(#glow)" />
+                    <text x="600" y="146" text-anchor="middle" fill="var(--s-compose)" font-family="var(--type-mono)" font-size="12" font-weight="700">compose</text>
+                    <text x="600" y="90" text-anchor="middle" fill="var(--ink)" font-family="var(--type-mono)" font-size="15" font-weight="700">COMPOSER</text>
+                    <text x="600" y="72" text-anchor="middle" fill="var(--muted)" font-family="var(--type-mono)" font-size="12" letter-spacing="0.8">03 · BUILD AST</text>
+                    <text x="600" y="192" text-anchor="middle" fill="var(--ink-2)" font-family="var(--type-mono)" font-size="13">src/compose/</text>
+                    <text x="600" y="212" text-anchor="middle" fill="var(--muted)" font-family="var(--type-mono)" font-size="12.5">composer + resolve-*</text>
+                  </g>
+
+                  <!-- 5. DOCUMENT (data) -->
+                  <g class="station" data-stage="doc">
+                    <circle cx="770" cy="140" r="26" fill="oklch(0.16 0.018 270)" stroke="var(--s-doc)" stroke-width="2" class="station-ring" />
+                    <circle cx="770" cy="140" r="6" fill="var(--s-doc)" />
+                    <text x="770" y="90" text-anchor="middle" fill="var(--ink)" font-family="var(--type-mono)" font-size="15" font-weight="700">DOCUMENT</text>
+                    <text x="770" y="72" text-anchor="middle" fill="var(--muted)" font-family="var(--type-mono)" font-size="12" letter-spacing="0.8">04 · AST</text>
+                    <text x="770" y="192" text-anchor="middle" fill="var(--ink-2)" font-family="var(--type-mono)" font-size="13.5">+ nodes / schema</text>
+                    <text x="770" y="212" text-anchor="middle" fill="var(--muted)" font-family="var(--type-sans)" font-size="12.5">Document.ts</text>
+                  </g>
+
+                  <!-- 6. toJS (op) -->
+                  <g class="station" data-stage="nodes">
+                    <circle cx="940" cy="140" r="32" fill="oklch(0.16 0.018 270)" stroke="var(--s-nodes)" stroke-width="2" class="station-ring" filter="url(#glow)" />
+                    <text x="940" y="146" text-anchor="middle" fill="var(--s-nodes)" font-family="var(--type-mono)" font-size="14" font-weight="700">toJS</text>
+                    <text x="940" y="90" text-anchor="middle" fill="var(--ink)" font-family="var(--type-mono)" font-size="15" font-weight="700">PROJECT</text>
+                    <text x="940" y="72" text-anchor="middle" fill="var(--muted)" font-family="var(--type-mono)" font-size="12" letter-spacing="0.8">05 · TO PLAIN JS</text>
+                    <text x="940" y="192" text-anchor="middle" fill="var(--ink-2)" font-family="var(--type-mono)" font-size="13">src/nodes/</text>
+                    <text x="940" y="212" text-anchor="middle" fill="var(--muted)" font-family="var(--type-mono)" font-size="12.5">toJS.ts</text>
+                  </g>
+
+                  <!-- 7. VALUE (data) -->
+                  <g class="station" data-stage="js">
+                    <circle cx="1110" cy="140" r="26" fill="oklch(0.16 0.018 270)" stroke="var(--s-js)" stroke-width="2" class="station-ring" />
+                    <circle cx="1110" cy="140" r="6" fill="var(--s-js)" />
+                    <text x="1110" y="90" text-anchor="middle" fill="var(--ink)" font-family="var(--type-mono)" font-size="15" font-weight="700">VALUE</text>
+                    <text x="1110" y="72" text-anchor="middle" fill="var(--muted)" font-family="var(--type-mono)" font-size="12" letter-spacing="0.8">06 · OUTPUT</text>
+                    <text x="1110" y="192" text-anchor="middle" fill="var(--ink-2)" font-family="var(--type-mono)" font-size="13.5">plain JS</text>
+                    <text x="1110" y="212" text-anchor="middle" fill="var(--muted)" font-family="var(--type-sans)" font-size="12.5">object / array / scalar</text>
+                  </g>
+                </svg>
+              </div>
+
+              <!-- Reverse direction (stringify) -->
+              <div class="pipeline-rev">
+                <div class="pipeline-rev-label">← stringify · ugyanaz, fordítva</div>
+                <div class="pipeline-rev-row">
+                  <div class="data">VALUE<small>JS</small></div>
+                  <div class="arrow">←</div>
+                  <div class="op">createNode<small>doc/NodeCreator</small></div>
+                  <div class="arrow">←</div>
+                  <div class="data">DOCUMENT<small>AST</small></div>
+                  <div class="arrow">←</div>
+                  <div class="op">stringify<small>stringify/</small></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 02 LAYERS ============ -->
+      <section class="section">
+        <div class="section-head reveal d1">
+          <div class="section-num">02 · SURFACE</div>
+          <div>
+            <h2 class="section-title">Három <em>belépési mélység</em></h2>
+            <p class="section-sub">
+              Annyi pipeline-szintet kapsz ki, amennyit a feladat megkíván.
+              <b>Sima JS-érték kell?</b> Level 1. <b>AST-manipuláció?</b> Level 2.
+              <b>Token-szintű, streaming?</b> Level 3.
+            </p>
+          </div>
+        </div>
+
+        <div class="body-grid reveal d2">
+          <div class="gutter"></div>
+          <div class="content">
+            <div class="layers">
+              <article class="layer">
+                <div class="layer-num">01</div>
+                <div class="layer-body">
+                  <div class="layer-kind">High-level · JSON-szerű ergonómia</div>
+                  <h3 class="layer-name">Parse &amp; Stringify</h3>
+                  <p class="layer-desc">
+                    Egy hívás, sima JS érték oda-vissza. Forrásfájl: <code>src/public-api.ts</code>.
+                  </p>
+                </div>
+                <code class="layer-api">parse() · stringify() · parseDocument() · parseAllDocuments()</code>
+              </article>
+
+              <article class="layer">
+                <div class="layer-num">02</div>
+                <div class="layer-body">
+                  <div class="layer-kind">Mid-level · teljes AST kontroll</div>
+                  <h3 class="layer-name">Document &amp; Nodes</h3>
+                  <p class="layer-desc">
+                    Anchors, tags, comments, reviver, custom tag-resolverek. Forrásfájl: <code>src/doc/Document.ts</code>.
+                  </p>
+                </div>
+                <code class="layer-api">Document · Scalar · Pair · YAMLMap · YAMLSeq · YAMLSet · Alias</code>
+              </article>
+
+              <article class="layer">
+                <div class="layer-num">03</div>
+                <div class="layer-body">
+                  <div class="layer-kind">Low-level · token-szint, streaming</div>
+                  <h3 class="layer-name">Lexer · Parser · Composer</h3>
+                  <p class="layer-desc">
+                    CST direkt használat, streaming barát. Itt nyúlsz a pipeline egyes szegmenseihez külön.
+                  </p>
+                </div>
+                <code class="layer-api">lex() · new Parser() · new Composer() · CST · LineCounter</code>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 03 MODULES ============ -->
+      <section class="section">
+        <div class="section-head reveal d1">
+          <div class="section-num">03 · MAP</div>
+          <div>
+            <h2 class="section-title">Modul-térkép<em>: hol mi van</em></h2>
+            <p class="section-sub">
+              Minden doboz egy <code style="font-family: var(--type-mono); color: var(--amber);">src/</code> alkönyvtár vagy fájl.
+              A felső csíkok a pipeline-állomás színét hordozzák — egyből látod, melyik szegmensben dolgozol.
+            </p>
+          </div>
+        </div>
+
+        <div class="body-grid reveal d2">
+          <div class="gutter"></div>
+          <div class="content">
+            <div class="modules" id="modules">
+
+              <!-- Core pipeline boxes (bigger) -->
+              <article class="mod size-lg" data-stage="lex">
+                <div class="role">01 · TOKENIZE + CST</div>
+                <h4><span class="glyph"></span>src/parse/</h4>
+                <div class="desc">
+                  Lexer + CST parser. <b>Architekturális invariáns: nem függhet a lib többi részétől.</b>
+                </div>
+                <div class="files">lexer · parser · cst · line-counter · cst-stringify</div>
+              </article>
+
+              <article class="mod size-lg" data-stage="compose">
+                <div class="role">03 · CST → AST</div>
+                <h4><span class="glyph"></span>src/compose/</h4>
+                <div class="desc">
+                  CST tokenekből épít <code>Document</code>-et, validál. <code>composer.ts</code> az orchestrator,
+                  <code>compose-*</code> és <code>resolve-*</code> a node-fajtákra.
+                </div>
+                <div class="files">composer · compose-{doc,node,collection,scalar} · resolve-*</div>
+              </article>
+
+              <article class="mod size-lg" data-stage="doc">
+                <div class="role">04 · AST CONTAINER</div>
+                <h4><span class="glyph"></span>src/doc/</h4>
+                <div class="desc">
+                  A központi AST konténer. Anchors, directives, reviver alkalmazás, JS-ből node-létrehozás.
+                </div>
+                <div class="files">Document · NodeCreator · anchors · directives · applyReviver</div>
+              </article>
+
+              <article class="mod size-md" data-stage="nodes">
+                <div class="role">05 · NODE CLASSES</div>
+                <h4><span class="glyph"></span>src/nodes/</h4>
+                <div class="desc">
+                  Tartalom-node osztályok + <code>identity.ts</code> type guards + <code>toJS.ts</code> (AST → plain JS).
+                </div>
+                <div class="files">Scalar · Pair · YAMLMap · YAMLSeq · YAMLSet · Alias · identity · toJS</div>
+              </article>
+
+              <article class="mod size-md" data-stage="schema">
+                <div class="role">TAG RESOLUTION</div>
+                <h4><span class="glyph"></span>src/schema/</h4>
+                <div class="desc">
+                  Tag-feloldók és típus-resolverek. 4 beépített séma: <b>failsafe · json · core · yaml-1.1</b>.
+                </div>
+                <div class="files">Schema · tags · common/ · core/ · json/ · yaml-1.1/</div>
+              </article>
+
+              <article class="mod size-md" data-stage="stringify">
+                <div class="role">REVERSE · AST → TEXT</div>
+                <h4><span class="glyph"></span>src/stringify/</h4>
+                <div class="desc">
+                  A compose tükre, fordított irányban. Folding, escaping, indent, comment-emit.
+                </div>
+                <div class="files">stringify · stringifyDocument · stringifyPair · stringifyString · foldFlowLines</div>
+              </article>
+
+              <!-- Secondary boxes (smaller) -->
+              <article class="mod size-sm" data-stage="surface">
+                <div class="role">PUBLIC API</div>
+                <h4><span class="glyph"></span>src/public-api.ts</h4>
+                <div class="desc">
+                  <code>parse</code> / <code>parseDocument</code> / <code>stringify</code> — Parser + Composer összekötése.
+                </div>
+                <div class="files">parse · parseAllDocuments · parseDocument · stringify</div>
+              </article>
+
+              <article class="mod size-sm" data-stage="cli">
+                <div class="role">COMMAND-LINE</div>
+                <h4><span class="glyph"></span>src/cli.ts + bin.js</h4>
+                <div class="desc">
+                  A <code>yaml</code> CLI. <code>bin.js</code> a <i>buildelt</i> <code>dist/cli.js</code>-be lép.
+                </div>
+                <div class="files">cli.ts · bin.js</div>
+              </article>
+
+              <article class="mod size-sm" data-stage="meta">
+                <div class="role">CROSS-CUTTING</div>
+                <h4><span class="glyph"></span>egyéb top-level</h4>
+                <div class="desc">
+                  Hibakezelés, opciók, visitor, logger, segédek. <code>test-events.ts</code> csak az upstream test-suite-é.
+                </div>
+                <div class="files">errors · options · visit · log · util · test-events</div>
+              </article>
+
+              <article class="mod size-sm" data-stage="meta">
+                <div class="role">DEV</div>
+                <h4><span class="glyph"></span>tests/ + submodules</h4>
+                <div class="desc">
+                  Vitest unit tesztek + <code>yaml-test-suite</code> és <code>json-test-suite</code> driver. <code>git submodule init</code> kell.
+                </div>
+                <div class="files">tests/doc · yaml-test-suite.ts · json-test-suite.ts</div>
+              </article>
+
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ 04 CONSTRAINTS ============ -->
+      <section class="section">
+        <div class="section-head reveal d1">
+          <div class="section-num">04 · RULES</div>
+          <div>
+            <h2 class="section-title">Megszorítások, <em>amik nem alkudhatók</em></h2>
+            <p class="section-sub">
+              Mire figyelj, mielőtt PR-t nyitsz. Ezek a könyvtár karakterét adják, nem stílus-kérdések.
+            </p>
+          </div>
+        </div>
+
+        <div class="body-grid reveal d2">
+          <div class="gutter"></div>
+          <div class="content">
+            <div class="facts">
+              <article class="fact">
+                <h3>Tervezési prioritás</h3>
+                <ul>
+                  <li><b>Zero runtime deps.</b> Mindent szándékosan magunk implementálunk.</li>
+                  <li><b>Prioritás-sorrend:</b> safe → spec-compatible → feature-complete → simple.</li>
+                  <li><b>Resource-exhaustion safety</b> és rossz input graceful kezelése = nem alku tárgya.</li>
+                  <li><b>Külső fájl / URL olvasás</b> szándékosan nincs scope-ban.</li>
+                  <li><b>YAML Test Matrix pass rate-et</b> fenntartani kell; regresszió blokkolja a PR-t.</li>
+                  <li><b><code>src/parse/</code> nem függhet</b> a lib többi részétől. Architekturális invariáns.</li>
+                </ul>
+              </article>
+
+              <article class="fact">
+                <h3>TypeScript szigorítások</h3>
+                <ul>
+                  <li><code>isolatedDeclarations</code>: minden exportnak explicit típus kell.</li>
+                  <li><code>erasableSyntaxOnly</code>: nincs enum, nincs param property, csak erasable TS.</li>
+                  <li><b>Relatív import <code>.ts</code> kiterjesztéssel</b>; a rewriter teszi <code>.js</code>-szé.</li>
+                  <li><code>noUnusedLocals</code> / <code>noUnusedParameters</code>; <code>_</code>-prefix a kivétel.</li>
+                  <li><b>Build:</b> <code>rolldown -c</code> → <code>dist/</code> (ESM + .d.ts).</li>
+                  <li><b>Teszt:</b> <code>vitest</code> a <code>src/</code>-en; <code>TEST_DIST=1</code> a buildelt kimeneten.</li>
+                </ul>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer>
+        <span>Generálva CLAUDE.md · package.json · src/ alapján</span>
+        <code>architecture-overview.html</code>
+      </footer>
+    </main>
+
+    <style>
+      @keyframes draw {
+        to { stroke-dashoffset: 0; }
+      }
+    </style>
+
+    <script>
+      // Pipeline ↔ module hover sync
+      (function () {
+        const pipeline = document.getElementById('pipeline');
+        const modules = document.getElementById('modules');
+        if (!pipeline || !modules) return;
+
+        const stations = pipeline.querySelectorAll('.station');
+        const mods = modules.querySelectorAll('.mod');
+
+        function setActive(stage) {
+          stations.forEach((s) => {
+            const isMatch = s.getAttribute('data-stage') === stage;
+            s.setAttribute('data-active', isMatch ? 'true' : 'false');
+            s.classList.toggle('dim', stage && !isMatch);
+          });
+          mods.forEach((m) => {
+            m.classList.toggle('dim-out', stage && m.getAttribute('data-stage') !== stage);
+          });
+        }
+        function clearActive() {
+          stations.forEach((s) => {
+            s.setAttribute('data-active', 'false');
+            s.classList.remove('dim');
+          });
+          mods.forEach((m) => m.classList.remove('dim-out'));
+        }
+
+        mods.forEach((m) => {
+          m.addEventListener('mouseenter', () => setActive(m.getAttribute('data-stage')));
+          m.addEventListener('mouseleave', clearActive);
+          m.addEventListener('focus', () => setActive(m.getAttribute('data-stage')));
+          m.addEventListener('blur', clearActive);
+        });
+        stations.forEach((s) => {
+          s.addEventListener('mouseenter', () => setActive(s.getAttribute('data-stage')));
+          s.addEventListener('mouseleave', clearActive);
+        });
+      })();
+    </script>
+    <style>
+      .mod.dim-out { opacity: 0.4; transition: opacity 0.3s var(--ease); }
+    </style>
+  </body>
+</html>
