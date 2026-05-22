@@ -1,4 +1,5 @@
 import type { Scalar } from '../../nodes/Scalar.ts'
+import { stringifyNumber } from '../../stringify/stringifyNumber.ts'
 import type { ScalarTag } from '../types.ts'
 
 const WEEK = 604_800_000
@@ -18,28 +19,26 @@ export const duration: ScalarTag = {
   resolve(str, onError) {
     if (str === '0' || str === '-0') return 0
     const m = DURATION_RE.exec(str)
-    if (!m) {
-      onError(`Invalid duration: ${JSON.stringify(str)}`)
-      return NaN
+    if (m) {
+      const [, sign, w, d, h, mi, s, ms] = m
+      if (w || d || h || mi || s || ms) {
+        const total =
+          (w ? parseFloat(w) * WEEK : 0) +
+          (d ? parseFloat(d) * DAY : 0) +
+          (h ? parseFloat(h) * HOUR : 0) +
+          (mi ? parseFloat(mi) * MINUTE : 0) +
+          (s ? parseFloat(s) * SECOND : 0) +
+          (ms ? parseFloat(ms) : 0)
+        return sign === '-' ? -total : total
+      }
     }
-    const [, sign, w, d, h, mi, s, ms] = m
-    if (!w && !d && !h && !mi && !s && !ms) {
-      onError(`Invalid duration: ${JSON.stringify(str)}`)
-      return NaN
-    }
-    const total =
-      (w ? parseFloat(w) * WEEK : 0) +
-      (d ? parseFloat(d) * DAY : 0) +
-      (h ? parseFloat(h) * HOUR : 0) +
-      (mi ? parseFloat(mi) * MINUTE : 0) +
-      (s ? parseFloat(s) * SECOND : 0) +
-      (ms ? parseFloat(ms) : 0)
-    return sign === '-' ? -total : total
+    onError(`Invalid duration: ${JSON.stringify(str)}`)
+    return NaN
   },
 
   stringify(item: Scalar): string {
-    const v = item.value
-    if (typeof v !== 'number' || !Number.isFinite(v)) return String(v)
+    const v = item.value as number
+    if (!Number.isFinite(v)) return stringifyNumber(item)
     if (v === 0) return '0'
     let ms = v < 0 ? -v : v
     const w = Math.floor(ms / WEEK)
