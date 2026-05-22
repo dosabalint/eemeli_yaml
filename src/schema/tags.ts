@@ -10,6 +10,7 @@ import { schema as core } from './core/schema.ts'
 import { schema as json } from './json/schema.ts'
 import type { CollectionTag, ScalarTag } from './types.ts'
 import { binary } from './yaml-1.1/binary.ts'
+import { duration } from './yaml-1.1/duration.ts'
 import { merge } from './yaml-1.1/merge.ts'
 import { omap } from './yaml-1.1/omap.ts'
 import { pairs } from './yaml-1.1/pairs.ts'
@@ -28,6 +29,7 @@ const schemas = new Map<string, Array<CollectionTag | ScalarTag>>([
 const tagsByName: {
   binary: ScalarTag
   bool: ScalarTag & { test: RegExp }
+  duration: ScalarTag
   float: ScalarTag
   floatExp: ScalarTag
   floatNaN: ScalarTag
@@ -47,6 +49,7 @@ const tagsByName: {
 } = {
   binary,
   bool: boolTag,
+  duration,
   float,
   floatExp,
   floatNaN,
