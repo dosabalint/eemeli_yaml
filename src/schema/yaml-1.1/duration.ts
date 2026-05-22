@@ -14,63 +14,46 @@ const UNIT_MS: Record<Unit, number> = {
   ms: 1
 }
 
-const TOKEN_RE = /(\d+(?:\.\d+)?)(ms|[wdhms])/g
-
 function resolveDuration(
   str: string,
   onError: (message: string) => void
 ): number {
   if (str === '0') return 0
 
-  let sign = 1
-  let body = str
-  if (body.startsWith('-')) {
-    sign = -1
-    body = body.slice(1)
-  }
-
-  if (body.length === 0 || !/^\d/.test(body)) {
-    onError(`!duration: invalid format "${str}"`)
+  const negative = str.startsWith('-')
+  const body = negative ? str.slice(1) : str
+  const fail = (msg: string): number => {
+    onError(msg)
     return NaN
   }
+  if (body.length === 0) return fail(`!duration: invalid format "${str}"`)
 
-  TOKEN_RE.lastIndex = 0
+  const re = /(\d+(?:\.\d+)?)(ms|[wdhms])/g
+  const seen = new Set<Unit>()
   let covered = 0
-  const tokens: Array<{ value: number; unit: Unit; idx: number }> = []
-  let match: RegExpExecArray | null
-  while ((match = TOKEN_RE.exec(body)) !== null) {
-    if (match.index !== covered) break
-    const unit = match[2] as Unit
-    tokens.push({
-      value: parseFloat(match[1]),
-      unit,
-      idx: UNIT_ORDER.indexOf(unit)
-    })
-    covered = match.index + match[0].length
+  let lastIdx = -1
+  let total = 0
+  let m: RegExpExecArray | null
+  while ((m = re.exec(body)) !== null) {
+    if (m.index !== covered) break
+    const unit = m[2] as Unit
+    if (seen.has(unit)) {
+      return fail(`!duration: repeated unit "${unit}" in "${str}"`)
+    }
+    const idx = UNIT_ORDER.indexOf(unit)
+    if (idx <= lastIdx) {
+      return fail(`!duration: units out of order in "${str}"`)
+    }
+    seen.add(unit)
+    lastIdx = idx
+    total += parseFloat(m[1]) * UNIT_MS[unit]
+    covered = m.index + m[0].length
   }
   if (covered !== body.length) {
-    onError(`!duration: invalid format "${str}"`)
-    return NaN
+    return fail(`!duration: invalid format "${str}"`)
   }
 
-  let lastIdx = -1
-  const seen = new Set<Unit>()
-  for (const t of tokens) {
-    if (seen.has(t.unit)) {
-      onError(`!duration: repeated unit "${t.unit}" in "${str}"`)
-      return NaN
-    }
-    seen.add(t.unit)
-    if (t.idx <= lastIdx) {
-      onError(`!duration: units out of order in "${str}"`)
-      return NaN
-    }
-    lastIdx = t.idx
-  }
-
-  let total = 0
-  for (const t of tokens) total += t.value * UNIT_MS[t.unit]
-  return sign * total
+  return negative ? -total : total
 }
 
 function stringifyDuration(item: Scalar): string {
